@@ -65,3 +65,16 @@ class PipelineTest(unittest.TestCase):
                 collector.fetch_account()
             self.assertEqual(get.call_count, 4)
             self.assertEqual(sleep.call_count, 3)
+
+    @patch.dict("os.environ", YOUTUBE_API_KEY="fake", MAX_VIDEOS="1")
+    def test_channel_lookup(self):
+        for value, expected in [
+            ("https://www.youtube.com/channel/UCfake", {"id": "UCfake"}),
+            ("UCfake", {"id": "UCfake"}),
+            ("https://youtube.com/@fake/videos?x=1", {"forHandle": "@fake"}),
+            ("@fake", {"forHandle": "@fake"}),
+        ]:
+            with self.subTest(value=value), patch.dict("os.environ", YOUTUBE_CHANNEL=value), \
+                 patch.object(YouTubeCollector, "_get", side_effect=fake_get) as get:
+                YouTubeCollector().fetch_account()
+                get.assert_called_once_with("channels", part="snippet,statistics,contentDetails", **expected)

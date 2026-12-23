@@ -15,7 +15,7 @@ Use Docker with Compose v2 or newer and a POSIX shell. On Mac start Docker Deskt
 
 - POSTGRES_PASSWORD — replace the example with a unique random password before the first start. Use a password manager or run `openssl rand -hex 24` privately. Keep it unchanged for the lifetime of the database volume.
 - YOUTUBE_API_KEY — enable YouTube Data API v3 in your Google Cloud project and create an API key restricted to that API. Any IP restrictions must allow the machine's outbound address. [Google setup](https://developers.google.com/youtube/v3/getting-started)
-- YOUTUBE_CHANNEL — verified official O! @handle or UC channel ID from the official channel, without a URL.
+- YOUTUBE_CHANNEL — verified official O! @handle, UC channel ID, or full YouTube /channel/UC... or /@handle URL.
 - MAX_VIDEOS — start with 5. This limits uploads scanned. Each video's comment pages and replies can still take multiple requests.
 
 Save in nano with Ctrl+O, Enter, Ctrl+X. Use a fresh shell if you exported settings with the same names, since they override .env.

@@ -1,5 +1,6 @@
 import os
 import time
+from urllib.parse import unquote, urlsplit
 
 import requests
 
@@ -7,6 +8,20 @@ from ..core.config import require
 from .base import Collector
 
 API = "https://www.googleapis.com/youtube/v3/"
+
+
+def channel_identifier(value: str) -> str:
+    if "://" not in value:
+        return value
+    url = urlsplit(value)
+    if url.hostname in {"youtube.com", "www.youtube.com", "m.youtube.com"}:
+        parts = url.path.strip("/").split("/")
+        if parts[0] == "channel" and len(parts) >= 2 and parts[1].startswith("UC"):
+            return parts[1]
+        handle = unquote(parts[0])
+        if handle.startswith("@"):
+            return handle
+    raise SystemExit("Use a YouTube /channel/UC... URL, UC channel ID or @handle")
 
 
 class QuotaExceeded(Exception):
@@ -20,7 +35,7 @@ class YouTubeCollector(Collector):
         self.http = requests.Session()
         # header, not URL parameter, so the key never appears in error messages or logs
         self.http.headers["X-goog-api-key"] = require("YOUTUBE_API_KEY")
-        self.channel = require("YOUTUBE_CHANNEL")
+        self.channel = channel_identifier(require("YOUTUBE_CHANNEL"))
         self.max_videos = int(os.getenv("MAX_VIDEOS") or 5)
         if self.max_videos < 1:
             raise SystemExit("MAX_VIDEOS must be positive")
