@@ -2,6 +2,16 @@
 
 The YouTube job resolves an official channel, reads its uploads playlist, batches video statistics and pages through public comments and replies. PostgreSQL keeps one row per (platform, external_id) in accounts, posts and comments. Each observed counter gets a new metrics row per run. No owner analytics or private data. There is no scheduler.
 
+## One-command startup
+
+From the repository root with both collectors configured in .env, run the following command.
+
+    sh scripts/start.sh
+
+This runs offline tests, builds both images, waits for PostgreSQL, runs both collectors once with automatic migrations, then prints status and counts. It keeps existing data. On KPI use the SSH session with the approved proxy variables exported.
+
+For a fresh database only, run `sh scripts/start.sh --reset`. **This permanently deletes the begemberdiev-social PostgreSQL volume on the selected Docker host.** Stop collection first and back up any data you need. The command checks tests, builds, required settings and PostgreSQL image availability before deletion. It uses only docker-compose.yml, ignoring local overrides. It preserves .env, images, build cache and external backups. Live API access is tested during collection, after reset. For repeat collection without rebuilding or testing, use `sh scripts/run-all.sh`.
+
 ## 1. Prepare a machine
 
 Use Docker with Compose v2 or newer and a POSIX shell. On Mac start Docker Desktop. Run from the folder containing docker-compose.yml. Use a separate .env on each machine. Keep it out of chat, screenshots and Git.
