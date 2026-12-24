@@ -11,8 +11,17 @@ COLLECTORS = {"youtube": YouTubeCollector}  # add instagram etc. here
 
 
 def run(platform: str) -> None:
-    collector = COLLECTORS[platform]()
     engine = make_engine()
+    seen = set()
+    failures = 0
+    for collector in COLLECTORS[platform].configured():
+        failures += collect(engine, collector, seen)
+    if failures:
+        raise SystemExit(1)
+
+
+def collect(engine, collector, seen) -> int:
+    platform = collector.platform
     posts = comments = failed = 0
     with Session(engine) as session:
         def save(model, entity_type, row, metrics):
@@ -20,7 +29,14 @@ def run(platform: str) -> None:
             snapshot(session, platform, entity_type, row["external_id"], metrics)
 
         try:
-            save(Account, "account", *collector.fetch_account())
+            account, counters = collector.fetch_account()
+            # An ID and a handle can refer to the same channel.
+            if account["external_id"] in seen:
+                log.info("Skipping duplicate account")
+                return 0
+            seen.add(account["external_id"])
+            log.info("Processing account %d", len(seen))
+            save(Account, "account", account, counters)
             session.commit()
             for row, metrics in collector.fetch_posts():
                 save(Post, "post", row, metrics)
@@ -42,5 +58,4 @@ def run(platform: str) -> None:
             log.error("Daily quota used up. Saved data is kept; run again after the reset.")
             raise SystemExit(2)
     log.info("done: %d posts, %d comments, %d comment fetches failed", posts, comments, failed)
-    if failed:
-        raise SystemExit(1)
+    return failed

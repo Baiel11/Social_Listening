@@ -7,6 +7,10 @@ class Collector(ABC):
 
     platform: str
 
+    @classmethod
+    def configured(cls):
+        yield cls()
+
     @abstractmethod
     def fetch_account(self) -> tuple[dict, dict]: ...
 

@@ -31,11 +31,19 @@ class QuotaExceeded(Exception):
 class YouTubeCollector(Collector):
     platform = "youtube"
 
-    def __init__(self):
+    @classmethod
+    def configured(cls):
+        channels = [s.strip() for s in require("YOUTUBE_CHANNEL").split(",") if s.strip()]
+        if not channels:
+            raise SystemExit("Set at least one YouTube channel")
+        for channel in dict.fromkeys(channels):
+            yield cls(channel)
+
+    def __init__(self, channel=None):
         self.http = requests.Session()
         # header, not URL parameter, so the key never appears in error messages or logs
         self.http.headers["X-goog-api-key"] = require("YOUTUBE_API_KEY")
-        self.channel = channel_identifier(require("YOUTUBE_CHANNEL"))
+        self.channel = channel_identifier(channel or require("YOUTUBE_CHANNEL"))
         self.max_videos = int(os.getenv("MAX_VIDEOS") or 5)
         if self.max_videos < 1:
             raise SystemExit("MAX_VIDEOS must be positive")

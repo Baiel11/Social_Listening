@@ -14,18 +14,19 @@ STAMP = "2026-01-01T00:00:00Z"
 
 def fake_get(resource, **params):
     if resource == "channels":
-        item = {"id": "UCfake", "snippet": {"title": "fake"}, "statistics": {"viewCount": "9"},
-                "contentDetails": {"relatedPlaylists": {"uploads": "list"}}}
+        channel = params.get("id", "UCfake")
+        item = {"id": channel, "snippet": {"title": "fake"}, "statistics": {"viewCount": "9"},
+                "contentDetails": {"relatedPlaylists": {"uploads": channel}}}
     elif resource == "playlistItems":
-        item = {"contentDetails": {"videoId": "v"}}
+        item = {"contentDetails": {"videoId": "v" + params["playlistId"]}}
     elif resource == "videos":
-        item = {"id": "v", "snippet": {"title": "fake", "publishedAt": STAMP},
+        item = {"id": params["id"], "snippet": {"title": "fake", "publishedAt": STAMP},
                 "statistics": {"viewCount": "3"}}
     elif resource == "commentThreads":
-        top = {"id": "t", "snippet": {"publishedAt": STAMP}}
+        top = {"id": "t" + params["videoId"], "snippet": {"publishedAt": STAMP}}
         item = {"snippet": {"topLevelComment": top, "totalReplyCount": 1}}
     elif resource == "comments":
-        item = {"id": "r", "snippet": {"publishedAt": STAMP}}
+        item = {"id": "r" + params["parentId"], "snippet": {"publishedAt": STAMP}}
     else:
         raise AssertionError(resource)
     return {"items": [item]}
@@ -34,6 +35,14 @@ def fake_get(resource, **params):
 class PipelineTest(unittest.TestCase):
     @patch.dict("os.environ", YOUTUBE_API_KEY="fake", YOUTUBE_CHANNEL="@fake", MAX_VIDEOS="1")
     def test_repeat(self):
+        self.check_runs(1)
+
+    @patch.dict("os.environ", YOUTUBE_API_KEY="fake", MAX_VIDEOS="1",
+                YOUTUBE_CHANNEL="@fake, https://youtube.com/channel/UCother,UCfake")
+    def test_two_channels_and_duplicate_alias(self):
+        self.check_runs(2)
+
+    def check_runs(self, channels):
         engine = create_engine("sqlite://")
         # SQLite needs INTEGER for generated IDs and datetime objects for timestamps.
         original = pipeline.upsert
@@ -53,7 +62,10 @@ class PipelineTest(unittest.TestCase):
                 with engine.connect() as db:
                     counts = [db.scalar(text(f"SELECT count(*) FROM {table}"))
                               for table in ("accounts", "posts", "comments", "metrics")]
-                    self.assertEqual(counts, [1, 1, 2, 2 * n])
+                    self.assertEqual(counts, [channels, channels, 2 * channels, 2 * n * channels])
+                    self.assertEqual(db.scalar(text(
+                        "SELECT count(*) FROM posts WHERE external_id = 'v' || account_id"
+                    )), channels)
 
     @patch.dict("os.environ", YOUTUBE_API_KEY="fake", YOUTUBE_CHANNEL="@fake", MAX_VIDEOS="1")
     @patch("src.collectors.youtube.time.sleep")
