@@ -3,7 +3,6 @@ __pycache__/
 *.pyc
 *.sql
 *.csv
-docs/
 
 .env.*
 !.env.example
