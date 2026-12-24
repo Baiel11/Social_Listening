@@ -96,6 +96,10 @@ Open ~/begemberdiev-social on KPI and repeat sections 1 and 2 there. The project
 - MAX_VIDEOS bounds a refresh window per channel. Re-reading the window captures changing metrics and new replies on older videos. There is no watermark. The job does not delete disappeared items.
 - New YouTube inserts omit author names. Existing names are retained until cleanup. Comment text can still contain personal data. The demo shares the database owner role across migrations and ingestion. For production separate schema ownership and grant job roles only the required DML privileges.
 
+## KPI proxy
+
+Run builds and jobs from the SSH session where the approved lowercase http_proxy, https_proxy and no_proxy variables are exported. Compose passes them to the image builds and both collector containers. The test image build inherits them too. Test execution stays offline. Machines without a proxy need no configuration. Keep proxy URLs out of Git, screenshots and shared logs. Use `docker compose --profile job config -q` to avoid printing settings.
+
 ## Offline tests
 
 Run `sh scripts/test.sh` from the repository root. Docker builds the Python image then runs all tests in tests/ without network access or .env. The build needs package access on a cache miss. With Python 3.12 and requirements installed, use `sh scripts/test.sh --local` instead. Tests use fake APIs and SQLite. Run `sh scripts/validate.sh` and `sh scripts/validate.sh appstore` separately for live integration checks. They write snapshots and consume API requests.
