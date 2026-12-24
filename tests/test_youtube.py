@@ -1,12 +1,11 @@
 """Offline smoke test with synthetic YouTube responses."""
 import unittest
-from datetime import datetime
 from unittest.mock import patch
 
-from sqlalchemy import Integer, create_engine, text
+from sqlalchemy import create_engine, text
 
 from src import pipeline
-from src.core.models import Base, Metric
+from src.main import migrate
 from src.collectors.youtube import YouTubeCollector
 
 STAMP = "2026-01-01T00:00:00Z"
@@ -32,7 +31,7 @@ def fake_get(resource, **params):
     return {"items": [item]}
 
 
-class PipelineTest(unittest.TestCase):
+class YouTubeTest(unittest.TestCase):
     @patch.dict("os.environ", YOUTUBE_API_KEY="fake", YOUTUBE_CHANNEL="@fake", MAX_VIDEOS="1")
     def test_repeat(self):
         self.check_runs(1)
@@ -44,21 +43,12 @@ class PipelineTest(unittest.TestCase):
 
     def check_runs(self, channels):
         engine = create_engine("sqlite://")
-        # SQLite needs INTEGER for generated IDs and datetime objects for timestamps.
-        original = pipeline.upsert
-
-        def save(session, model, row):
-            if "published_at" in row:
-                row["published_at"] = datetime.fromisoformat(row["published_at"])
-            original(session, model, row)
-
-        with patch.object(Metric.__table__.c.id, "type", Integer()), \
-             patch.object(pipeline, "make_engine", return_value=engine), \
-             patch.object(pipeline, "upsert", save), \
-             patch.object(YouTubeCollector, "_get", side_effect=fake_get):
-            Base.metadata.create_all(engine)
+        migrate(engine)
+        with engine.connect() as db:
+            db.exec_driver_sql("PRAGMA foreign_keys=ON")
+        with patch.object(YouTubeCollector, "_get", side_effect=fake_get):
             for n in (1, 2):
-                pipeline.run("youtube")
+                pipeline.run("youtube", engine)
                 with engine.connect() as db:
                     counts = [db.scalar(text(f"SELECT count(*) FROM {table}"))
                               for table in ("accounts", "posts", "comments", "metrics")]

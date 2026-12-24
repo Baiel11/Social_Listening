@@ -1,22 +1,22 @@
-from sqlalchemy import create_engine, func
+from sqlalchemy import create_engine, func, or_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from .config import database_url
-from .models import Base, Metric
+from .models import Metric
 
 
 def make_engine():
-    engine = create_engine(database_url(), hide_parameters=True)
-    Base.metadata.create_all(engine)
-    return engine
+    return create_engine(database_url(), hide_parameters=True)
 
 
 def upsert(session: Session, model, row: dict) -> None:
     stmt = insert(model).values(**row)
-    changes = {k: v for k, v in row.items() if k not in ("platform", "external_id")}
+    keys = list(model.__table__.primary_key.columns.keys())
+    changes = {k: v for k, v in row.items() if k not in keys}
+    changed = or_(*(model.__table__.c[k].is_distinct_from(stmt.excluded[k]) for k in changes))
     changes["updated_at"] = func.now()
-    session.execute(stmt.on_conflict_do_update(index_elements=["platform", "external_id"], set_=changes))
+    session.execute(stmt.on_conflict_do_update(index_elements=keys, set_=changes, where=changed))
 
 
 def snapshot(session: Session, platform: str, entity_type: str, external_id: str, values: dict) -> None:

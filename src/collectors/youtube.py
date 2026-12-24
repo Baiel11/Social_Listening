@@ -1,5 +1,6 @@
 import os
 import time
+from datetime import datetime
 from urllib.parse import unquote, urlsplit
 
 import requests
@@ -113,7 +114,7 @@ class YouTubeCollector(Collector):
                 row = {"platform": self.platform, "external_id": v["id"], "account_id": self.account_id,
                        "title": sn["title"], "text": sn.get("description", ""),
                        "url": f"https://www.youtube.com/watch?v={v['id']}",
-                       "published_at": sn["publishedAt"]}
+                       "published_at": datetime.fromisoformat(sn["publishedAt"])}
                 yield row, {"views": st.get("viewCount"), "likes": st.get("likeCount"),
                             "comments": st.get("commentCount")}
 
@@ -121,9 +122,9 @@ class YouTubeCollector(Collector):
     def _comment(self, c: dict, post_id: str, parent_id=None):
         sn = c["snippet"]
         row = {"platform": self.platform, "external_id": c["id"], "post_id": post_id,
-               "parent_id": parent_id, "author": sn.get("authorDisplayName", ""),
+               "parent_id": parent_id,
                "text": sn.get("textOriginal") or sn.get("textDisplay", ""),
-               "published_at": sn["publishedAt"]}
+               "published_at": datetime.fromisoformat(sn["publishedAt"])}
         return row, {"likes": sn.get("likeCount")}
 
 

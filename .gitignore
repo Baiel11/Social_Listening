@@ -9,5 +9,5 @@ docs/
 !.env.example
 .venv/
 .DS_Store
-!stats.sql
+*.dump
 docker-compose.override.yml

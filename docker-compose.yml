@@ -18,12 +18,12 @@ services:
     cpus: 1.0
     # no "ports": the DB is reachable only inside this project's network
 
-  collector:
+  youtube: &job
     build: .
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
-      YOUTUBE_API_KEY: ${YOUTUBE_API_KEY:?set YOUTUBE_API_KEY in .env}
-      YOUTUBE_CHANNEL: ${YOUTUBE_CHANNEL:?set YOUTUBE_CHANNEL in .env}
+      YOUTUBE_API_KEY: ${YOUTUBE_API_KEY:-}
+      YOUTUBE_CHANNEL: ${YOUTUBE_CHANNEL:-}
       MAX_VIDEOS: ${MAX_VIDEOS:-5}
     depends_on:
       db:
@@ -31,6 +31,14 @@ services:
     mem_limit: 256m
     cpus: 0.5
     profiles: ["job"]
+
+  appstore:
+    <<: *job
+    command: ["--platform", "appstore"]
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      APPSTORE_IDS: ${APPSTORE_IDS:-}
+      APPSTORE_COUNTRY: ${APPSTORE_COUNTRY:-kg}
 
 volumes:
   pgdata:

@@ -2,22 +2,29 @@ import logging
 
 from sqlalchemy.orm import Session
 
+from .collectors import appstore
 from .collectors.youtube import QuotaExceeded, YouTubeCollector
-from .core.db import make_engine, snapshot, upsert
-from .core.models import Account, Comment, Post
+from .core.db import snapshot, upsert
+from .core.models import Account, Application, AppSnapshot, Comment, Post
 
 log = logging.getLogger("pipeline")
-COLLECTORS = {"youtube": YouTubeCollector}  # add instagram etc. here
 
 
-def run(platform: str) -> None:
-    engine = make_engine()
+def run_appstore(engine):
+    def save(row, observation):
+        with Session(engine) as session, session.begin():
+            upsert(session, Application, row)
+            session.add(AppSnapshot(**observation))
+
+    return appstore.collect(save)
+
+
+def run_youtube(engine):
     seen = set()
     failures = 0
-    for collector in COLLECTORS[platform].configured():
+    for collector in YouTubeCollector.configured():
         failures += collect(engine, collector, seen)
-    if failures:
-        raise SystemExit(1)
+    return failures
 
 
 def collect(engine, collector, seen) -> int:
@@ -59,3 +66,11 @@ def collect(engine, collector, seen) -> int:
             raise SystemExit(2)
     log.info("done: %d posts, %d comments, %d comment fetches failed", posts, comments, failed)
     return failed
+
+
+COLLECTORS = {"youtube": run_youtube, "appstore": run_appstore}
+
+
+def run(platform: str, engine) -> None:
+    if COLLECTORS[platform](engine):
+        raise SystemExit(1)
